@@ -12,7 +12,7 @@ import json
 import re
 import uuid
 import zipfile
-from typing import Any
+from typing import Any, Dict, List, Optional
 
 import httpx
 from dotenv import load_dotenv
@@ -61,14 +61,14 @@ class UploadedFileItem(BaseModel):
 
 class UploadIngestRequest(BaseModel):
     name: str = "uploaded-codebase"
-    files: list[UploadedFileItem] | None = None
-    zipBase64: str | None = None
+    files: Optional[List[UploadedFileItem]] = None
+    zipBase64: Optional[str] = None
 
 
 class ChatRequest(BaseModel):
     repoId: str
     question: str
-    threadId: str | None = None
+    threadId: Optional[str] = None
 
 
 def _extract_endpoints(files: list[dict[str, str]]) -> list[dict[str, Any]]:
@@ -191,7 +191,7 @@ def _persist_repository(
 
     endpoints = _extract_endpoints(files_to_save)
     dependencies = _extract_dependencies(files_to_save)
-    warning: str | None = None
+    warning: Optional[str] = None
     try:
         embeddings = embed_batch([f"File: {c['file_path']}\n{c['content']}" for c in chunks_to_save])
     except Exception as exc:
@@ -530,23 +530,22 @@ def chat(body: ChatRequest) -> StreamingResponse:
         try:
             client = get_genai_client()
             prompt = f"RETRIEVED CODE CONTEXT:\n{context_text}\n\nUSER QUESTION:\n{body.question}"
-            stream = client.interactions.create(
-                model="gemini-4-hydrogen",
-                input=prompt,
-                system_instruction=(
-                    f"You are CodeLens, a Principal Software Architect analyzing '{repo['name']}'. "
-                    "Cite every claim inline as [path/to/file.ext:startLine-endLine]. Never fabricate symbols."
-                ),
-                stream=True,
-                store=False,
+            stream = client.models.generate_content_stream(
+                model="gemini-2.5-flash",
+                contents=prompt,
+                config={
+                    "system_instruction": (
+                        f"You are CodeLens, a Principal Software Architect analyzing '{repo['name']}'. "
+                        "Cite every claim inline as [path/to/file.ext:startLine-endLine]. Never fabricate symbols."
+                    ),
+                },
             )
             full_text = ""
-            for event in stream:
-                if getattr(event, "event_type", None) == "step.delta" and getattr(event.delta, "type", None) == "text":
-                    delta = event.delta.text or ""
-                    if delta:
-                        full_text += delta
-                        yield f"event: delta\ndata: {json.dumps({'text': delta})}\n\n"
+            for chunk in stream:
+                if chunk.text:
+                    delta = chunk.text
+                    full_text += delta
+                    yield f"event: delta\ndata: {json.dumps({'text': delta})}\n\n"
 
             msg_id = str(uuid.uuid4())
             with get_conn() as conn:

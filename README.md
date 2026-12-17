@@ -57,7 +57,7 @@ Rather than hiding context selection behind a black-box chat window, the **Conte
 
 ### Prerequisites
 - Node.js 22+
-- Python 3.11+ (if running the FastAPI backend)
+- Python 3.9+ (if running the FastAPI backend)
 - A `GEMINI_API_KEY` set in `.env` (see `.env.example`)
 
 ### Option 1: Python FastAPI Backend + React Frontend

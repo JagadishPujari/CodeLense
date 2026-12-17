@@ -15,7 +15,7 @@ import uuid
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Iterator
+from typing import Any, Dict, Iterator, List, Optional, Tuple
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 DB_PATH = DATA_DIR / "codelens_fastapi.db"
@@ -150,7 +150,7 @@ def should_include_path(path: str, size_bytes: int) -> bool:
     return True
 
 
-def detect_symbol(line: str, language: str) -> str | None:
+def detect_symbol(line: str, language: str) -> Optional[str]:
     stripped = line.strip()
     if language in ("TypeScript", "TSX", "JavaScript", "JSX"):
         m = re.match(r"^(?:export\s+(?:default\s+)?)?(?:async\s+)?(?:function|class|interface|type)\s+([A-Za-z_$][\w$]*)", stripped)
@@ -234,11 +234,11 @@ def normalize_vec(values: list[float]) -> list[float]:
     return [v / norm for v in values] if norm else values
 
 
-def embed_batch(texts: list[str]) -> list[list[float] | None]:
+def embed_batch(texts: List[str]) -> List[Optional[List[float]]]:
     if not texts or not os.environ.get("GEMINI_API_KEY"):
         return [None] * len(texts)
     client = get_genai_client()
-    vectors: list[list[float] | None] = []
+    vectors: List[Optional[List[float]]] = []
     for i in range(0, len(texts), 20):
         batch = [t[:4000] for t in texts[i : i + 20]]
         resp = client.models.embed_content(model="gemini-embedding-2", contents=batch)
@@ -253,8 +253,8 @@ def cosine_sim(a: list[float], b: list[float]) -> float:
     return sum(x * y for x, y in zip(a, b))
 
 
-def hybrid_retrieve(repo_id: str, query: str, top_k: int = 8) -> list[dict]:
-    query_vec: list[float] | None = None
+def hybrid_retrieve(repo_id: str, query: str, top_k: int = 8) -> List[Dict[str, Any]]:
+    query_vec: Optional[List[float]] = None
     try:
         vecs = embed_batch([query])
         query_vec = vecs[0]
@@ -271,7 +271,7 @@ def hybrid_retrieve(repo_id: str, query: str, top_k: int = 8) -> list[dict]:
             return []
 
         by_id = {r["id"]: dict(r) for r in rows}
-        vec_ranked: list[tuple[str, float]] = []
+        vec_ranked: List[Tuple[str, float]] = []
         if query_vec:
             for r in rows:
                 if r["embedding_json"]:
@@ -280,7 +280,7 @@ def hybrid_retrieve(repo_id: str, query: str, top_k: int = 8) -> list[dict]:
             vec_ranked.sort(key=lambda x: x[1], reverse=True)
 
         tokens = [t for t in re.findall(r"[A-Za-z0-9_./-]{2,}", query.lower())][:10]
-        fts_ranked: list[tuple[str, float]] = []
+        fts_ranked: List[Tuple[str, float]] = []
         if tokens:
             fts_expr = " OR ".join(f'"{t}"' for t in dict.fromkeys(tokens))
             try:
