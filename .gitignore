@@ -1,0 +1,32 @@
+# Dependencies & Build Artifacts
+node_modules/
+build/
+dist/
+coverage/
+.vite/
+
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+
+# Local Data & Databases
+data/
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+
+# Python Environment
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# OS & Workspace Metadata
+.DS_Store
+*.log
+.aistudio/
+metadata.json
